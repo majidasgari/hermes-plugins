@@ -14,9 +14,9 @@
  *    and follows into the other Hermes windows. Default = Vazirmatn, i.e. what
  *    this plugin did before it had a picker.
  *    Code/diff blocks keep the monospace stack — none of these is a mono.
- *    Latin-only families fall back to Vazirmatn for Persian: Google Sans Flex
- *    carries NO Arabic block at all (verified with fc-query), so Persian text
- *    would otherwise land on whatever system font comes first.
+ *    Latin-only families fall back to Noto Sans Arabic UI for Persian (what
+ *    fontconfig gives any app here, and what Google's Antigravity IDE paints
+ *    Persian with); Google Sans Flex itself carries NO Arabic block.
  *
  * 2. RTL TABLE CELLS — any <td>/<th> whose text carries even ONE Persian
  *    character is rendered `direction: rtl` + `text-align: right`. Detection is
@@ -108,13 +108,16 @@ const TAIL =
  *   Inter            Latin only too
  *   IBM Plex Sans    paired with IBM Plex Sans Arabic, same design language
  *   system           the app's own stack
- * The Latin-only ones put Vazirmatn right behind them, so per-glyph fallback
- * paints the Persian words in Vazirmatn and leaves the Latin ones alone.
+ * The Latin-only ones fall back to Noto Sans Arabic UI for Persian — that is
+ * what fontconfig hands any app here (`fc-match :lang=fa`), and therefore what
+ * Chromium paints Persian with in Google's own Antigravity IDE; its UI is
+ * `"Google Sans","Google Sans Text",Roboto` for Latin and nothing at all for
+ * Arabic. Vazirmatn stays behind it as a second choice.
  */
 const FONTS = [
   { id: 'vazirmatn', label: 'Vazirmatn', stack: `'Vazirmatn', 'Vazirmatn UI', 'Vazirmatn FD', ${TAIL}` },
-  { id: 'google-sans', label: 'Google Sans', stack: `'Google Sans Flex', 'Vazirmatn', ${TAIL}` },
-  { id: 'inter', label: 'Inter', stack: `'Inter', 'Vazirmatn', ${TAIL}` },
+  { id: 'google-sans', label: 'Google Sans', stack: `'Google Sans Flex', 'Noto Sans Arabic UI', 'Vazirmatn', ${TAIL}` },
+  { id: 'inter', label: 'Inter', stack: `'Inter', 'Noto Sans Arabic UI', 'Vazirmatn', ${TAIL}` },
   { id: 'plex', label: 'IBM Plex', stack: `'IBM Plex Sans', 'IBM Plex Sans Arabic', 'Vazirmatn', ${TAIL}` },
   { id: 'system', label: 'سیستم', stack: TAIL }
 ]

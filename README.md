@@ -57,6 +57,17 @@ hermes config set plugins.enabled.<id> true   # یا از Settings ▸ Plugins �
 - تنها استثنا `vazirmatn-font` است که فونت‌ها را با **نام خانوادگی fontconfig** صدا می‌زند، پس فونت‌ها باید روی همان ماشین نصب باشند (Vazirmatn و Inter و IBM Plex Sans معمولا هستند؛ Google Sans Flex نه). نصب Google Sans Flex در سطح کاربر، بدون sudo:
   `mkdir -p ~/.local/share/fonts/google-sans-flex && cp GoogleSansFlex.ttf ~/.local/share/fonts/google-sans-flex/ && fc-cache -f`
   (فایل OFL از مخزن google/fonts: `ofl/googlesansflex/GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf`). بعد از نصب باید **اپ یک بار بسته و باز شود** — Chromium فهرست فونت‌ها را در شروع پروسه می‌خواند.
+- **فارسیِ Google Sans** در مخزن گوگل‌فونت نیست (خانوادهٔ Google Sans اختصاصی است و بلاک عربی ندارد، ولی خود گوگل در محصولاتش سابست عربی سرو می‌کند). فایل در این مخزن **نیست** (مجوز پخش ندارد). اگر روی ماشینت Antigravity دارید، همان فایل کش خودش را بردار و به TTF تبدیل کن:
+  ```bash
+  # ۱) بLOBهای woff2 را از کش آنتی‌گراویتی جدا کن، بعد ببین کدامشان فارسی دارد:
+  #    یک صفحه با @font-face + CSS.getPlatformFontsForNode، یا ساده‌تر: fc-query روی هر فایل
+  #    (فایل درست: خانوادهٔ «Google Sans 18pt» و charset شامل 600-6ff)
+  # ۲) woff2 → ttf (Chromium فونت سیستمی woff2 را نمی‌خواند؛ fontconfig فقط لیستش می‌کند)
+  python3 -m venv /tmp/ft && /tmp/ft/bin/pip install fonttools brotli
+  /tmp/ft/bin/python -c "from fontTools.ttLib import TTFont;f=TTFont('f07.woff2');f.flavor=None;f.save('GoogleSans-18pt-Arabic.ttf')"
+  mkdir -p ~/.local/share/fonts/google-sans && cp GoogleSans-18pt-Arabic.ttf ~/.local/share/fonts/google-sans/ && fc-cache -f
+  ```
+  بدون این فایل، فارسیِ گزینهٔ Google Sans به Noto Sans Arabic UI می‌افتد (که اتفاقاً همان چیزی است که `fc-match :lang=fa` می‌دهد).
 
 ## نیمهٔ ایجنت چطور بار می‌شود
 

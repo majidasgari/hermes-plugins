@@ -3,10 +3,18 @@
  *
  * Five jobs, one file:
  *
- * 1. FONT — changes the ENTIRE desktop UI font to Vazirmatn (installed locally,
- *    all 9 weights) by overriding the app's font tokens (--dt-font-sans /
- *    --font-sans) with !important, so a theme/skin switch can never stomp it.
- *    Code/diff blocks keep the monospace stack — Vazirmatn has no mono variant.
+ * 1. FONT — changes the ENTIRE desktop UI font by overriding the app's font
+ *    tokens (--dt-font-sans / --font-sans) with !important, so a theme/skin
+ *    switch can never stomp it. Five families are offered (see FONTS); the
+ *    picker is five ⌘K rows ("فونت رابط کاربری: …"), because the status bar —
+ *    the obvious place for a chip — is hidden in the app's Simple interface
+ *    mode. The choice persists in plugin storage and follows into the other
+ *    Hermes windows. Default = Vazirmatn, i.e. what this plugin did before it
+ *    had a picker.
+ *    Code/diff blocks keep the monospace stack — none of these is a mono.
+ *    Latin-only families fall back to Vazirmatn for Persian: Google Sans Flex
+ *    carries NO Arabic block at all (verified with fc-query), so Persian text
+ *    would otherwise land on whatever system font comes first.
  *
  * 2. RTL TABLE CELLS — any <td>/<th> whose text carries even ONE Persian
  *    character is rendered `direction: rtl` + `text-align: right`. Detection is
@@ -79,15 +87,44 @@
  * if not, run "Reload desktop plugins" from ⌘K.
  */
 
+import { PALETTE_AREA } from '@hermes/plugin-sdk'
+
 const ID = 'vazirmatn-font'
 
-// Local fontconfig family (all weights Thin→Black installed at
-// /usr/local/share/fonts/v/). Stack ends in system fallbacks so a missing
-// font still renders something sane.
-const VAZIRMATN_STACK =
-  "'Vazirmatn', 'Vazirmatn UI', 'Vazirmatn FD', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+// Tail shared by every stack: a missing family must never leave the app without
+// a font at all (fontconfig would then pick whatever comes first).
+const TAIL =
+  "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
+
+/**
+ * The offered families. All are installed through fontconfig:
+ *   Vazirmatn        /usr/local/share/fonts/v — Persian + Latin, the default
+ *   Google Sans Flex ~/.local/share/fonts/google-sans-flex — the OFL release of
+ *                    Google Sans (Latin, Greek, Cyrillic, Syriac — NO Arabic)
+ *   Inter            Latin only too
+ *   IBM Plex Sans    paired with IBM Plex Sans Arabic, same design language
+ *   system           the app's own stack
+ * The Latin-only ones put Vazirmatn right behind them, so per-glyph fallback
+ * paints the Persian words in Vazirmatn and leaves the Latin ones alone.
+ */
+const FONTS = [
+  { id: 'vazirmatn', label: 'Vazirmatn', stack: `'Vazirmatn', 'Vazirmatn UI', 'Vazirmatn FD', ${TAIL}` },
+  { id: 'google-sans', label: 'Google Sans', stack: `'Google Sans Flex', 'Vazirmatn', ${TAIL}` },
+  { id: 'inter', label: 'Inter', stack: `'Inter', 'Vazirmatn', ${TAIL}` },
+  { id: 'plex', label: 'IBM Plex', stack: `'IBM Plex Sans', 'IBM Plex Sans Arabic', 'Vazirmatn', ${TAIL}` },
+  { id: 'system', label: 'سیستم', stack: TAIL }
+]
+
+const DEFAULT_FONT = FONTS[0].id
+const FONT_KEY = 'font'
+
+const fontById = id => FONTS.find(font => font.id === id) ?? FONTS[0]
 
 const STYLE_ID = 'hermes-plugin-font-vazirmatn'
+
+// One line of CSS: which family the stacks above point at. Kept separate from
+// the big stylesheet so switching fonts rewrites 1 rule, not the whole block.
+const FONT_STYLE_ID = 'hermes-plugin-font-choice'
 
 // Secondary safety net only: the host disposes via ctx.onDispose, and this slot
 // covers a shell whose disposer never ran. It holds PLAIN DATA (never a closure
@@ -130,8 +167,8 @@ const CARD_FORM_SELECTOR = 'form[data-clarify-choices], form[data-clarify-batch]
 
 const CSS = [
   ':root {',
-  `  --dt-font-sans: ${VAZIRMATN_STACK} !important;`,
-  `  --font-sans: ${VAZIRMATN_STACK} !important;`,
+  '  --dt-font-sans: var(--hermes-ui-font) !important;',
+  '  --font-sans: var(--hermes-ui-font) !important;',
   '}',
   'body {',
   '  font-family: var(--dt-font-sans) !important;',
@@ -474,9 +511,52 @@ function injectStyle() {
   return style
 }
 
+/* ── Font choice ───────────────────────────────────────────────────────────
+ * Which family is active in THIS window. Module-level so `applyFont` can be
+ * called from a plain function; the chip's own state mirrors it for rendering.
+ */
+let currentFont = DEFAULT_FONT
+
+/** Point the font tokens at `id`'s family. */
+function applyFont(id) {
+  let style = document.getElementById(FONT_STYLE_ID)
+
+  if (!style) {
+    style = document.createElement('style')
+    style.id = FONT_STYLE_ID
+    document.head.insertBefore(style, document.getElementById(STYLE_ID))
+  }
+
+  // Always rewrite: reload-safety, same reason as the stylesheet above.
+  style.textContent = `:root { --hermes-ui-font: ${fontById(id).stack}; }`
+}
+
+/** The stored choice, or the default when it is missing/unknown. */
+function readFont(ctx) {
+  try {
+    const stored = ctx?.storage?.get?.(FONT_KEY, DEFAULT_FONT)
+
+    return FONTS.some(font => font.id === stored) ? stored : DEFAULT_FONT
+  } catch {
+    return DEFAULT_FONT
+  }
+}
+
+function chooseFont(ctx, id) {
+  currentFont = id
+  applyFont(id)
+
+  try {
+    ctx?.storage?.set?.(FONT_KEY, id)
+  } catch {
+    /* persistence is best-effort; the window still switches */
+  }
+}
+
 export default {
   id: ID, // must match the folder name
-  name: 'Vazirmatn Font',
+  name: 'UI Font',
+  description: 'Swaps the whole UI font (Vazirmatn / Google Sans / Inter / IBM Plex / system).',
   register(ctx) {
     if (typeof document === 'undefined') {
       return
@@ -490,6 +570,54 @@ export default {
 
     const style = injectStyle()
 
+    // The font is the primary job — an unexpected DOM shape must not take it
+    // down, and neither must the picker below.
+    currentFont = readFont(ctx)
+    applyFont(currentFont)
+
+    // The picker is ⌘K rows, not a status-bar chip: the status bar is hidden in
+    // the app's Simple interface mode, and the palette exists in every mode.
+    const disposers = []
+
+    try {
+      for (const font of FONTS) {
+        disposers.push(
+          ctx?.register?.({
+            area: PALETTE_AREA,
+            data: {
+              detail: () => (currentFont === font.id ? 'فونت فعلی' : undefined),
+              detailVariant: 'state',
+              id: `${ID}.font.${font.id}`,
+              keywords: ['font', 'typeface', 'فونت', 'قلم'],
+              label: `فونت رابط کاربری: ${font.label}`,
+              run: () => chooseFont(ctx, font.id)
+            },
+            id: `font-${font.id}`,
+            order: 60
+          })
+        )
+      }
+    } catch (error) {
+      console.error(`[${ID}] font palette rows failed`, error)
+    }
+
+    let unsubscribe = null
+
+    // Another Hermes window changed the font — follow it here (the localStorage
+    // event fires in the OTHER documents of the origin only).
+    try {
+      unsubscribe = ctx?.addEventListener?.(window, 'storage', event => {
+        if (!event?.key || !event.key.endsWith(`.${ID}.${FONT_KEY}`)) {
+          return
+        }
+
+        currentFont = readFont(ctx)
+        applyFont(currentFont)
+      })
+    } catch (error) {
+      console.error(`[${ID}] storage listener failed`, error)
+    }
+
     let state = null
 
     // The font is the primary job — an unexpected DOM shape must not take it down.
@@ -502,6 +630,14 @@ export default {
     const dispose = () => {
       stopRtlPass(state)
       state = null
+
+      for (const undo of [...disposers, unsubscribe]) {
+        try {
+          undo?.()
+        } catch {
+          /* never fatal */
+        }
+      }
     }
 
     globalThis[SLOT] = state

@@ -14,9 +14,10 @@
  *    and follows into the other Hermes windows. Default = Vazirmatn, i.e. what
  *    this plugin did before it had a picker.
  *    Code/diff blocks keep the monospace stack — none of these is a mono.
- *    Latin-only families fall back to Noto Sans Arabic UI for Persian (what
- *    fontconfig gives any app here, and what Google's Antigravity IDE paints
- *    Persian with); Google Sans Flex itself carries NO Arabic block.
+ *    Latin-only families fall back for Persian to Google Sans 18pt — the Arabic
+ *    subset of Google's own Google Sans that the Antigravity IDE serves itself
+ *    (Google Sans Flex on Google Fonts carries NO Arabic block) — then to Noto
+ *    Sans Arabic UI, fontconfig's default for `:lang=fa`.
  *
  * 2. RTL TABLE CELLS — any <td>/<th> whose text carries even ONE Persian
  *    character is rendered `direction: rtl` + `text-align: right`. Detection is
@@ -105,18 +106,23 @@ const TAIL =
  *   Vazirmatn        /usr/local/share/fonts/v — Persian + Latin, the default
  *   Google Sans Flex ~/.local/share/fonts/google-sans-flex — the OFL release of
  *                    Google Sans (Latin, Greek, Cyrillic, Syriac — NO Arabic)
+ *   Google Sans 18pt ~/.local/share/fonts/google-sans — the ARABIC/Persian subset
+ *                    of Google's own Google Sans, taken from the Antigravity
+ *                    IDE's font cache. This is what paints Persian there.
  *   Inter            Latin only too
  *   IBM Plex Sans    paired with IBM Plex Sans Arabic, same design language
  *   system           the app's own stack
- * The Latin-only ones fall back to Noto Sans Arabic UI for Persian — that is
- * what fontconfig hands any app here (`fc-match :lang=fa`), and therefore what
- * Chromium paints Persian with in Google's own Antigravity IDE; its UI is
- * `"Google Sans","Google Sans Text",Roboto` for Latin and nothing at all for
- * Arabic. Vazirmatn stays behind it as a second choice.
+ * The Latin-only ones fall back for Persian in this order: Google Sans 18pt
+ * (Antigravity's Persian), then Noto Sans Arabic UI (fontconfig's own answer,
+ * `fc-match :lang=fa`), then Vazirmatn.
  */
 const FONTS = [
   { id: 'vazirmatn', label: 'Vazirmatn', stack: `'Vazirmatn', 'Vazirmatn UI', 'Vazirmatn FD', ${TAIL}` },
-  { id: 'google-sans', label: 'Google Sans', stack: `'Google Sans Flex', 'Noto Sans Arabic UI', 'Vazirmatn', ${TAIL}` },
+  {
+    id: 'google-sans',
+    label: 'Google Sans',
+    stack: `'Google Sans Flex', 'Google Sans 18pt', 'Noto Sans Arabic UI', 'Vazirmatn', ${TAIL}`
+  },
   { id: 'inter', label: 'Inter', stack: `'Inter', 'Noto Sans Arabic UI', 'Vazirmatn', ${TAIL}` },
   { id: 'plex', label: 'IBM Plex', stack: `'IBM Plex Sans', 'IBM Plex Sans Arabic', 'Vazirmatn', ${TAIL}` },
   { id: 'system', label: 'سیستم', stack: TAIL }

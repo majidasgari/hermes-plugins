@@ -5,12 +5,14 @@
  *
  * 1. FONT — changes the ENTIRE desktop UI font by overriding the app's font
  *    tokens (--dt-font-sans / --font-sans) with !important, so a theme/skin
- *    switch can never stomp it. Five families are offered (see FONTS); the
- *    picker is five ⌘K rows ("فونت رابط کاربری: …"), because the status bar —
- *    the obvious place for a chip — is hidden in the app's Simple interface
- *    mode. The choice persists in plugin storage and follows into the other
- *    Hermes windows. Default = Vazirmatn, i.e. what this plugin did before it
- *    had a picker.
+ *    switch can never stomp it. Five families are offered (see FONTS), and they
+ *    are reachable two ways: a status-bar chip that cycles to the next family
+ *    when clicked (its label is the active one) and one ⌘K row per family
+ *    ("فونت رابط کاربری: …"). The chip is the fast way to see them; the ⌘K rows
+ *    are the direct pick and the only door in the app's Simple interface mode,
+ *    where the status bar is not mounted. The choice persists in plugin storage
+ *    and follows into the other Hermes windows. Default = Vazirmatn, i.e. what
+ *    this plugin did before it had a picker.
  *    Code/diff blocks keep the monospace stack — none of these is a mono.
  *    Latin-only families fall back to Vazirmatn for Persian: Google Sans Flex
  *    carries NO Arabic block at all (verified with fc-query), so Persian text
@@ -87,7 +89,9 @@
  * if not, run "Reload desktop plugins" from ⌘K.
  */
 
-import { PALETTE_AREA } from '@hermes/plugin-sdk'
+import { createElement as h, useState } from 'react'
+
+import { PALETTE_AREA, STATUSBAR_AREAS } from '@hermes/plugin-sdk'
 
 const ID = 'vazirmatn-font'
 
@@ -125,6 +129,22 @@ const STYLE_ID = 'hermes-plugin-font-vazirmatn'
 // One line of CSS: which family the stacks above point at. Kept separate from
 // the big stylesheet so switching fonts rewrites 1 rule, not the whole block.
 const FONT_STYLE_ID = 'hermes-plugin-font-choice'
+
+const CHIP_STYLE = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  height: '100%',
+  padding: '0 8px',
+  fontSize: '11px',
+  fontWeight: 500,
+  lineHeight: 1,
+  color: 'var(--ui-text-secondary, #c3c7d1)',
+  cursor: 'pointer',
+  background: 'transparent',
+  border: 'none',
+  borderRadius: '4px',
+  fontFamily: 'inherit'
+}
 
 // Secondary safety net only: the host disposes via ctx.onDispose, and this slot
 // covers a shell whose disposer never ran. It holds PLAIN DATA (never a closure
@@ -553,6 +573,30 @@ function chooseFont(ctx, id) {
   }
 }
 
+/** Status-bar chip: shows the active family; a click moves to the next one. */
+function FontChip({ ctx }) {
+  const [, bump] = useState(0)
+
+  const cycle = () => {
+    const index = FONTS.findIndex(font => font.id === currentFont)
+    const next = FONTS[(index + 1) % FONTS.length]
+
+    chooseFont(ctx, next.id)
+    bump(n => n + 1)
+  }
+
+  return h(
+    'button',
+    {
+      onClick: cycle,
+      style: CHIP_STYLE,
+      title: 'فونت رابط کاربری — کلیک: فونت بعدی',
+      type: 'button'
+    },
+    h('span', null, fontById(currentFont).label)
+  )
+}
+
 export default {
   id: ID, // must match the folder name
   name: 'UI Font',
@@ -575,9 +619,24 @@ export default {
     currentFont = readFont(ctx)
     applyFont(currentFont)
 
-    // The picker is ⌘K rows, not a status-bar chip: the status bar is hidden in
-    // the app's Simple interface mode, and the palette exists in every mode.
+    // Two ways in: a status-bar chip (cycles — the fastest way to SEE a font)
+    // and one ⌘K row per family (direct pick, and the only door in the app's
+    // Simple mode, where the status bar is not mounted).
     const disposers = []
+
+    try {
+      disposers.push(
+        ctx?.register?.({
+          area: STATUSBAR_AREAS.right,
+          id: 'font-chip',
+          order: 74,
+          render: () => h(FontChip, { ctx }),
+          title: 'فونت رابط کاربری'
+        })
+      )
+    } catch (error) {
+      console.error(`[${ID}] font chip failed`, error)
+    }
 
     try {
       for (const font of FONTS) {
